@@ -42,4 +42,6 @@ Open http://localhost:5173
 Never commit `.env`.
 
 ## Screenshots
-Add screenshots of the Profile and Jobs pages here.
+![Profile strength and priorities](docs/profile-results.png)
+![Headline and About rewrites](docs/headline-and-about.png)
+![Upload your profile](docs/profile-upload.png)
