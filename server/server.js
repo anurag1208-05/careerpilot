@@ -1,4 +1,5 @@
 import "dotenv/config";
+import crypto from "node:crypto";
 import express from "express";
 import cors from "cors";
 import multer from "multer";
@@ -14,8 +15,50 @@ import { runMatching } from "./services/matcher.js";
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }));
+app.set("trust proxy", 1); // running behind Render's proxy: needed for correct client IPs
+
+// CLIENT_ORIGIN can hold several origins, comma-separated (no trailing slashes)
+const origins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+app.use(cors({ origin: origins }));
 app.use(express.json({ limit: "1mb" }));
+
+// ---------- Access code (optional but recommended once the app is public) ----------
+// If ACCESS_CODE is set, every request except /health must send it in the x-access-code header.
+const ACCESS_CODE = process.env.ACCESS_CODE || "";
+const sha = (v) => crypto.createHash("sha256").update(String(v)).digest();
+
+app.use((req, res, next) => {
+  if (!ACCESS_CODE || req.method === "OPTIONS" || req.path === "/health") return next();
+  const given = req.get("x-access-code") || "";
+  if (crypto.timingSafeEqual(sha(given), sha(ACCESS_CODE))) return next();
+  res.status(401).json({ error: "Access code required or incorrect." });
+});
+
+// ---------- Simple per-IP rate limit for the expensive routes ----------
+const hits = new Map();
+function limit(max, windowMs) {
+  return (req, res, next) => {
+    const now = Date.now();
+    const rec = hits.get(req.ip + req.path);
+    if (!rec || now > rec.reset) {
+      hits.set(req.ip + req.path, { count: 1, reset: now + windowMs });
+      return next();
+    }
+    if (rec.count >= max) {
+      return res.status(429).json({ error: "Too many requests. Please try again later." });
+    }
+    rec.count++;
+    next();
+  };
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of hits) if (now > v.reset) hits.delete(k);
+}, 10 * 60 * 1000).unref();
+const HOUR = 60 * 60 * 1000;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -24,10 +67,10 @@ const upload = multer({
 
 const dbReady = () => mongoose.connection.readyState === 1;
 
-app.get("/health", (_req, res) => res.json({ ok: true, db: dbReady() }));
+app.get("/health", (_req, res) => res.json({ ok: true, db: dbReady(), locked: !!ACCESS_CODE }));
 
 // ---------- Module 1: Profile Analyzer ----------
-app.post("/analyze", upload.single("profilePdf"), async (req, res) => {
+app.post("/analyze", limit(15, HOUR), upload.single("profilePdf"), async (req, res) => {
   try {
     let text = (req.body.profileText || "").trim();
 
@@ -65,7 +108,7 @@ app.post("/analyze", upload.single("profilePdf"), async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error("[/analyze]", err);
-    res.status(500).json({ error: err.message || "Analysis failed." });
+    res.status(err.status === 429 ? 429 : 500).json({ error: err.message || "Analysis failed." });
   }
 });
 
@@ -109,7 +152,7 @@ app.get("/jobs", async (req, res) => {
   }
 });
 
-app.post("/jobs/fetch", async (_req, res) => {
+app.post("/jobs/fetch", limit(10, HOUR), async (_req, res) => {
   if (!dbReady()) return res.status(503).json(NO_DB);
   try {
     res.json(await fetchAllJobs());
@@ -120,7 +163,7 @@ app.post("/jobs/fetch", async (_req, res) => {
 });
 
 // ---------- Module 3: Job Matcher ----------
-app.post("/match/run", async (req, res) => {
+app.post("/match/run", limit(15, HOUR), async (req, res) => {
   if (!dbReady()) return res.status(503).json(NO_DB);
   try {
     const limit = Math.min(parseInt(req.query.limit, 10) || 15, 30);

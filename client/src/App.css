@@ -274,3 +274,8 @@ option { background: #0b1020; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Access gate ---------- */
+.gate { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(6, 8, 19, 0.88); backdrop-filter: blur(6px); }
+.gate-card { width: min(420px, 100%); display: grid; gap: 14px; }
+.gate-card h2 { margin: 0; }

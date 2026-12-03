@@ -1,5 +1,6 @@
 import { useState } from "react";
 import ScoreRing from "./ScoreRing.jsx";
+import { apiFetch } from "./api.js";
 
 const ROLES = ["Full Stack Developer", "SDE", "AI/ML Engineer"];
 
@@ -45,7 +46,7 @@ export default function App() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/analyze", { method: "POST", body: form });
+      const res = await apiFetch("/analyze", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
       setResult(data);

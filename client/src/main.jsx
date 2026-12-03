@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
+import { API_BASE, getCode, setCode } from "./api.js";
 import App from "./App.jsx";
 import Jobs from "./Jobs.jsx";
 import "./App.css";
@@ -34,17 +35,33 @@ function Status({ health }) {
 function Shell() {
   const [tab, setTab] = useState("profile");
   const [health, setHealth] = useState(null);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/health")
+    fetch(`${API_BASE}/health`)
       .then((r) => r.json())
-      .then((d) => alive && setHealth(d))
+      .then((d) => {
+        if (!alive) return;
+        setHealth(d);
+        if (d.locked && !getCode()) setNeedsCode(true);
+      })
       .catch(() => alive && setHealth(false));
+    const onAuth = () => setNeedsCode(true);
+    window.addEventListener("careerpilot-auth", onAuth);
     return () => {
       alive = false;
+      window.removeEventListener("careerpilot-auth", onAuth);
     };
   }, []);
+
+  function submitCode(e) {
+    e.preventDefault();
+    if (!codeInput.trim()) return;
+    setCode(codeInput.trim());
+    window.location.reload();
+  }
 
   return (
     <>
@@ -62,6 +79,23 @@ function Shell() {
           <Status health={health} />
         </div>
       </header>
+      {needsCode && (
+        <div className="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+          <form className="panel gate-card" onSubmit={submitCode}>
+            <h2 id="gate-title">Enter access code</h2>
+            <p className="muted">This demo is private to protect its API quota. Enter the code you were given.</p>
+            <input
+              type="password"
+              autoFocus
+              aria-label="Access code"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              placeholder="Access code"
+            />
+            <button className="btn btn-primary" type="submit">Unlock</button>
+          </form>
+        </div>
+      )}
       <div hidden={tab !== "profile"}>
         <App />
       </div>

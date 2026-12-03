@@ -1,3 +1,5 @@
+import { callGemini } from "./gemini.js";
+
 const MAX_CHARS = 20000;
 
 const SYSTEM_PROMPT = `You are a blunt, practical career coach reviewing a student's LinkedIn profile.
@@ -45,37 +47,7 @@ function extractJson(raw) {
 }
 
 export async function analyzeProfile(profileText, targetRole) {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is missing. Add it to server/.env");
-  }
-
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const userContent = `Target role: ${targetRole}\n\nLinkedIn profile text:\n"""\n${profileText.slice(0, MAX_CHARS)}\n"""`;
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": process.env.GEMINI_API_KEY,
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: "user", parts: [{ text: userContent }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          maxOutputTokens: 8000,
-        },
-      }),
-    }
-  );
-
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data?.error?.message || `Gemini request failed (${res.status})`);
-  }
-
-  const raw = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+  const raw = await callGemini({ system: SYSTEM_PROMPT, user: userContent, maxOutputTokens: 8000 });
   return extractJson(raw);
 }

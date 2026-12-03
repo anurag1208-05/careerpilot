@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ScoreRing from "./ScoreRing.jsx";
+import { apiFetch } from "./api.js";
 
 function formatDate(d) {
   if (!d) return "";
@@ -33,7 +34,7 @@ export default function Jobs() {
       if (source) params.set("source", source);
       params.set("sort", sortValue);
       if (minValue !== "0") params.set("minScore", minValue);
-      const res = await fetch(`/api/jobs?${params}`);
+      const res = await apiFetch(`/jobs?${params}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not load jobs.");
       setJobs(data.jobs);
@@ -50,7 +51,7 @@ export default function Jobs() {
     setError("");
     setFetchSummary(null);
     try {
-      const res = await fetch("/api/jobs/fetch", { method: "POST" });
+      const res = await apiFetch("/jobs/fetch", { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Fetch failed.");
       setFetchSummary(data);
@@ -67,7 +68,7 @@ export default function Jobs() {
     setError("");
     setMatchSummary(null);
     try {
-      const res = await fetch("/api/match/run", { method: "POST" });
+      const res = await apiFetch("/match/run", { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Matching failed.");
       setMatchSummary(data);
