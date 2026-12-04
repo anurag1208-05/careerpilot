@@ -45,3 +45,8 @@ Never commit `.env`.
 ![Profile strength and priorities](docs/profile-results.png)
 ![Headline and About rewrites](docs/headline-and-about.png)
 ![Upload your profile](docs/profile-upload.png)
+
+## Live demo
+https://careerpilot-three-gamma.vercel.app
+
+The demo is protected by an access code to limit API usage. Contact me for the code, or see the screenshots below.
