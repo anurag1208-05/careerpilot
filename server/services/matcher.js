@@ -1,6 +1,7 @@
 import Job from "../models/Job.js";
 import Profile from "../models/Profile.js";
 import { callGemini } from "./gemini.js";
+import { buildMatchUpdates } from "./matchPersistence.js";
 
 const BATCH_SIZE = 5; // jobs per Gemini request
 const DELAY_MS = 3000; // pause between requests (free-tier friendly)
@@ -135,15 +136,7 @@ export async function runMatching({ limit = 15 } = {}) {
     const chunk = batch.slice(i, i + BATCH_SIZE);
     try {
       const results = await scoreChunk(saved, chunk);
-      const ops = [];
-      results.forEach((m, idx) => {
-        ops.push({
-          updateOne: {
-            filter: { _id: chunk[idx]._id },
-            update: { $set: { match: { ...m, scoredAt: new Date() } } },
-          },
-        });
-      });
+      const ops = buildMatchUpdates(results, chunk);
       if (ops.length) await Job.bulkWrite(ops);
       scored += ops.length;
     } catch (e) {
